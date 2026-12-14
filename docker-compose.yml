@@ -1,0 +1,16 @@
+services:
+  web:
+    build: .
+    command: python run_web.py
+    env_file: .env
+    ports: ["127.0.0.1:5000:5000"]
+    volumes: ["appdata:/srv/data"]
+    restart: unless-stopped
+  worker:
+    build: .
+    command: python run_worker.py
+    env_file: .env
+    volumes: ["appdata:/srv/data"]
+    restart: unless-stopped
+volumes:
+  appdata:

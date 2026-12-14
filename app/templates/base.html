@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LinkedIn Post Scheduler</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<main>
+  <h1>LinkedIn Post Scheduler</h1>
+  {% if demo %}<p class="notice warn">Demo mode: posts go to a fake LinkedIn on this computer, not to the real one.</p>{% endif %}
+  {% for category, message in get_flashed_messages(with_categories=true) %}
+    <p class="notice {{ category }}">{{ message }}</p>
+  {% endfor %}
+  {% block body %}{% endblock %}
+</main>
+</body>
+</html>

@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block body %}
+<section>
+  <h2>1. LinkedIn connection</h2>
+  {% if account %}
+    <p>Connected as <strong>{{ account.name }}</strong>. Access valid until {{ account.access_expires_at|localtime }}.</p>
+    {% if account.needs_reconnect or account.access_expires_at < now %}
+      <p class="notice error">LinkedIn access is no longer valid. Reconnect.</p>
+    {% endif %}
+  {% else %}
+    <p>Not connected.</p>
+  {% endif %}
+  <details {% if not has_credentials %}open{% endif %}>
+    <summary>LinkedIn app credentials {% if has_credentials %}(saved){% endif %}</summary>
+    <p>Add this redirect URL in your LinkedIn developer app: <code>{{ redirect_uri }}</code></p>
+    <form method="post" action="{{ url_for('credentials') }}">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <label>Client ID <input name="client_id" value="{{ client_id }}" required autocomplete="off"></label>
+      <label>Client Secret <input type="password" name="client_secret" required autocomplete="new-password"></label>
+      <button>Save credentials</button>
+    </form>
+  </details>
+  <form method="post" action="{{ url_for('oauth_start') }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <button {% if not has_credentials %}disabled{% endif %}>{{ 'Reconnect' if account else 'Connect' }} LinkedIn</button>
+  </form>
+</section>
+
+<section>
+  <h2>2. Schedule a post</h2>
+  <form method="post" action="{{ url_for('create_post') }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <input type="hidden" name="form_key" value="{{ form_key }}">
+    <label>Post content
+      <textarea name="content" rows="6" maxlength="3000" required>{{ draft }}</textarea>
+    </label>
+    <div class="row">
+      <label>Date and time <input type="datetime-local" name="scheduled_at" required></label>
+      <label>Timezone
+        <select name="timezone">
+          {% for name in timezones %}<option {% if name == tz %}selected{% endif %}>{{ name }}</option>{% endfor %}
+        </select>
+      </label>
+    </div>
+    <button {% if not account %}disabled{% endif %}>Schedule post</button>
+  </form>
+</section>
+
+<section>
+  <h2>3. Posts</h2>
+  {% if not worker_alive %}<p class="notice error">The background worker is not running, so nothing will be published. Start it with <code>python run_worker.py</code>.</p>{% endif %}
+  {% for post in posts %}
+    <article>
+      <header>
+        <span class="status {{ post.status }}">{{ post.status }}</span>
+        {% if post.needs_review %}<span class="status review">needs review</span>{% endif %}
+        <span>#{{ post.id }} · {{ post.scheduled_at|localtime }}</span>
+      </header>
+      <p class="content">{{ post.content }}</p>
+      {% if post.last_error %}<p class="error-text">{{ post.last_error }}</p>{% endif %}
+      {% if post.status == 'scheduled' and post.attempts %}<p>Retry {{ post.attempts + 1 }} of {{ post.max_attempts }} at {{ post.next_attempt_at|localtime }}</p>{% endif %}
+      {% if post.linkedin_post_urn %}<p>LinkedIn ID: <code>{{ post.linkedin_post_urn }}</code></p>{% endif %}
+      <details>
+        <summary>History</summary>
+        <ul>{% for e in events[post.id] %}<li>{{ e.created_at|localtime }}: <strong>{{ e.event }}</strong> {{ e.detail or '' }}</li>{% endfor %}</ul>
+      </details>
+      <div class="actions">
+        {% macro action(name, label) %}
+          <form method="post" action="{{ url_for('post_action', post_id=post.id, action=name) }}">
+            <input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="secondary">{{ label }}</button>
+          </form>
+        {% endmacro %}
+        {% if post.status == 'scheduled' %}{{ action('delete', 'Delete') }}{% endif %}
+        {% if post.needs_review %}
+          {{ action('confirm', 'It is on LinkedIn') }}
+          {{ action('retry', 'It is not there, send again') }}
+        {% elif post.status == 'failed' %}{{ action('retry', 'Retry') }}{% endif %}
+      </div>
+    </article>
+  {% else %}
+    <p>No posts yet.</p>
+  {% endfor %}
+</section>
+
+<form method="post" action="{{ url_for('logout') }}">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="secondary">Sign out</button>
+</form>
+{% if busy %}
+<script>
+  // Refresh to show status changes, but never while the user is filling a form.
+  let typing = false;
+  document.addEventListener("input", () => typing = true);
+  setInterval(() => {
+    const active = document.activeElement.matches("input, textarea, select");
+    if (!typing && !active && !document.querySelector("article details[open]")) location.reload();
+  }, 5000);
+</script>
+{% endif %}
+{% endblock %}

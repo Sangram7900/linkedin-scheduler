@@ -1,0 +1,14 @@
+flowchart LR
+    U([User's browser])
+    W["Web app (Flask)<br/>login, OAuth, schedule form, status"]
+    DB[("SQLite<br/>posts, events, encrypted tokens")]
+    K["Background worker<br/>claim due post, publish, retry"]
+    LI["LinkedIn<br/>OAuth + Posts API"]
+
+    U -->|"1. connect and schedule"| W
+    W -->|"2. authorization code flow"| LI
+    W -->|"3. store post and tokens"| DB
+    K -->|"4. atomically claim due post"| DB
+    K -->|"5. POST /rest/posts"| LI
+    K -->|"6. published, retry or failed"| DB
+    W -->|"7. read status"| DB

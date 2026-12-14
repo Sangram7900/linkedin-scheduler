@@ -1,0 +1,10 @@
+stateDiagram-v2
+    [*] --> scheduled
+    scheduled --> processing: due, claimed by one worker
+    processing --> published: 201 with post ID
+    processing --> scheduled: temporary error, wait longer each time
+    processing --> failed: permanent error or attempts used up
+    processing --> failed: outcome unknown (needs review)
+    failed --> scheduled: user retries
+    failed --> published: user confirms it is on LinkedIn
+    published --> [*]
